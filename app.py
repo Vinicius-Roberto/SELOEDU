@@ -21,3 +21,6 @@ def index():
 def lista_users():
     return render_template("users.html", users=users)
 
+@app.route("/login")
+def login():
+    return render_template("auth/login.html")
