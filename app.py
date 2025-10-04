@@ -1,26 +1,36 @@
-from flask import Flask
-from flask import render_template
+from flask import Flask, render_template
+from flask_sqlalchemy import SQLAlchemy
+from extensions import login_manager
+from models.user import db, User
+from routes.user import user_bp
+from routes.auth import auth_bp
 
 app = Flask(__name__)
+app.secret_key = '123'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///seloedu.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-users = [
-    {"id": 1, "nome": "João Silva", "email": "joao@email.com", "perfil": "admin", "status": "ativo"},
-    {"id": 2, "nome": "Maria Souza", "email": "maria@email.com", "perfil": "professor", "status": "ativo"},
-    {"id": 3, "nome": "Carlos Lima", "email": "carlos@email.com", "perfil": "aluno", "status": "inativo"},
-    {"id": 4, "nome": "Ana Paula", "email": "ana@email.com", "perfil": "aluno", "status": "ativo"},
-    {"id": 5, "nome": "Pedro Santos", "email": "pedro@email.com", "perfil": "professor", "status": "ativo"},
-    {"id": 6, "nome": "Juliana Alves", "email": "juliana@email.com", "perfil": "admin", "status": "ativo"},
-    {"id": 7, "nome": "Fernanda Costa", "email": "fernanda@email.com", "perfil": "aluno", "status": "inativo"},
-]
+db.init_app(app)
+login_manager.init_app(app)
 
-@app.route("/")
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+app.register_blueprint(user_bp, url_prefix='/user')
+app.register_blueprint(auth_bp, url_prefix='/auth')
+
+@app.route('/')
 def index():
-    return render_template("index.html")
+    return render_template('home.html')
 
-@app.route("/users")
-def lista_users():
-    return render_template("users.html", users=users)
+with app.app_context():
+    db.create_all()
+    if not User.query.filter_by(email="admin@seloedu.com").first():
+        master = User(nome="Admin Master", email="admin@seloedu.com", role="master")
+        master.set_password("123456")
+        db.session.add(master)
+        db.session.commit()
 
-@app.route("/login")
-def login():
-    return render_template("auth/login.html")
+if __name__ == "__main__":
+    app.run(debug=True)
